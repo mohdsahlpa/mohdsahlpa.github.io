@@ -14,12 +14,12 @@ def check(ok, label):
     print("OK:", label)
 
 
-http = http.client.HTTPConnection("127.0.0.1", 8080, timeout=10)
-http.request("GET", "/?probe=1")
-response = http.getresponse()
+connection = http.client.HTTPConnection("127.0.0.1", 8080, timeout=10)
+connection.request("GET", "/?probe=1")
+response = connection.getresponse()
 check(response.status == 308 and response.getheader("Location") ==
       "https://localhost:8443/?probe=1", "redirect preserves query")
-http.close()
+connection.close()
 
 origin = "https://localhost:8443"
 context = ssl.create_default_context(cafile="tls/localhost.crt")
