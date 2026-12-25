@@ -1,0 +1,9 @@
+# Illustrative client template
+[Interface]
+Address = 10.77.0.2/32
+PrivateKey = <client-private-key>
+
+[Peer]
+PublicKey = <gateway-public-key>
+Endpoint = lab.example.org:51820
+AllowedIPs = 10.10.10.10/32

@@ -5,9 +5,8 @@ theme: ["PaperMod"]
 
 params:
   homeInfoParams:
-    Title: move fast and break things.
-    Content: |
-             - **knowing you know nothing is the beginning of true wisdom - Socrates.**
+    Title: "hey, i'm sahl."
+    Content: "i like tinkering with linux and networks. this is where i write down what i figure out along the way."
   label:
     text: "sahl's blog"
     icon: images/profile.jpg
@@ -17,6 +16,12 @@ params:
       url: "https://github.com/mohdsahlpa"
     - name: "linkedin"
       url: "https://www.linkedin.com/in/mohammedsahalpa/"
+    - name: "googledevelopers"
+      title: "Google Developer Profile"
+      url: "https://g.dev/mohdsahl"
+    - name: "tryhackme"
+      title: "TryHackMe"
+      url: "https://tryhackme.com/p/mohdsahl"
 
   ShowReadingTime: true
   ShowCodeCopyButtons: true
@@ -44,6 +49,10 @@ menu:
       name: search
       url: /search/
       weight: 20
+    - identifier: series
+      name: series
+      url: /series/
+      weight: 25
     - identifier: tags
       name: tags
       url: /tags/

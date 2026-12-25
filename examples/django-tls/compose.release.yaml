@@ -1,0 +1,4 @@
+services:
+  web:
+    image: ${WEB_IMAGE:?Use release.py to select an image}
+    pull_policy: never

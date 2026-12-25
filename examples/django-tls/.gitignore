@@ -1,0 +1,6 @@
+.env
+tls/
+__pycache__/
+*.pyc
+.release.lock
+.releases.*

@@ -1,0 +1,17 @@
+<div class="social-icons" {{ with .align }}align="{{ . }}"{{ end }}>
+  {{ range site.Params.socialIcons }}
+    {{ $label := .title | default (.name | title) }}
+    <a href="{{ .url }}" target="_blank" rel="noopener noreferrer me"
+       title="{{ $label }}" aria-label="{{ $label }}">
+      {{ if eq .name "googledevelopers" }}
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="4" stroke-linecap="round"
+             stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 7.5 2.5 12 9 16.5 M15 7.5 21.5 12 15 16.5"/>
+        </svg>
+      {{ else }}
+        {{ partial "svg.html" . }}
+      {{ end }}
+    </a>
+  {{ end }}
+</div>

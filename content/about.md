@@ -1,8 +1,14 @@
 ---
-title: 'welcome to my blog!'
+title: "about me"
 ShowToc: false
+ShowBreadCrumbs: false
+hideMeta: true
 ---
 
-I am **sahl** and I make, break and hack stuff. 
+i'm mohammed sahal p a. i go by sahl. i'm a computer science student from thrissur, kerala.
 
-get my resume [here](/files/resume.pdf)
+i've worked on django apps and spent a devops internship at techmindz working with docker and github actions.
+
+at home, i turned an old dell with a broken screen into [my homelab](/projects/homelab/). i also enjoy reverse engineering and playing the occasional ctf.
+
+[my résumé](/files/resume.pdf)

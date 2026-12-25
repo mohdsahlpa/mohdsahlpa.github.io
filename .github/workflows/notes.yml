@@ -1,0 +1,128 @@
+name: Notes CI/CD
+
+on:
+  pull_request:
+    paths: ['examples/django-tls/**', '.github/workflows/notes.yml']
+  push:
+    branches: [master, main]
+    paths: ['examples/django-tls/**', '.github/workflows/notes.yml']
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [check, deploy, rollback]
+        default: check
+        required: true
+        description: What should happen on the lab host?
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: examples/django-tls
+
+jobs:
+  check:
+    if: inputs.operation != 'rollback'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      artifact: ${{ steps.build.outputs.artifact }}
+      image: ${{ steps.build.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare disposable database and certificate
+        run: |
+          python3 -m unittest test_release
+          python3 setup_lab.py
+          docker compose config --quiet
+          docker compose up --wait db
+      - name: Build once
+        id: build
+        run: |
+          image="notes:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker build -t "$image" web
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "artifact=${image#notes:}" >> "$GITHUB_OUTPUT"
+          echo "WEB_IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Check migrations and run Django tests against Postgres
+        run: |
+          export COMPOSE_FILE=compose.yaml:compose.release.yaml
+          docker compose run --rm --no-deps web python -m django makemigrations --check --dry-run
+          docker compose run --rm --no-deps web python -m django test notes
+      - name: Deploy locally and verify HTTPS and SQL
+        run: python3 release.py "$WEB_IMAGE"
+      - name: Rehearse automatic recovery
+        run: |
+          docker build -t notes:broken - <<EOF
+          FROM $WEB_IMAGE
+          USER root
+          RUN sed -i 's/<strong>/<span>/g; s|</strong>|</span>|g' /app/notes/templates/notes.html
+          USER lab
+          EOF
+          result=0
+          python3 release.py notes:broken || result=$?
+          test "$result" = 2
+          test "$(docker inspect -f '{{.Config.Image}}' "$(docker compose ps -q web)")" = "$WEB_IMAGE"
+          python3 verify.py
+      - name: Export tested web image
+        if: github.event_name != 'pull_request' && inputs.operation != 'check'
+        run: docker save "$WEB_IMAGE" | gzip > notes.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && inputs.operation != 'check'
+        with:
+          name: ${{ steps.build.outputs.artifact }}
+          path: examples/django-tls/notes.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - name: Remove disposable stack
+        if: always()
+        run: docker compose down -v
+
+  release:
+    needs: check
+    if: >-
+      always() && !cancelled() &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      vars.NOTES_DEPLOY == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.operation == 'rollback') ||
+       (needs.check.result == 'success' &&
+        (github.event_name == 'push' || inputs.operation == 'deploy')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: notes-lab
+    concurrency:
+      group: notes-lab
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: .
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v4
+        if: inputs.operation != 'rollback'
+        with:
+          name: ${{ needs.check.outputs.artifact }}
+      - name: Release or restore on the lab host
+        env:
+          SSH_KEY: ${{ secrets.NOTES_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.NOTES_KNOWN_HOSTS }}
+          DESTINATION: ${{ secrets.NOTES_DESTINATION }}
+          IMAGE: ${{ needs.check.outputs.image }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          umask 077
+          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/hosts"
+          remote=(ssh -i "$RUNNER_TEMP/key" -o BatchMode=yes -o StrictHostKeyChecking=yes
+                  -o UserKnownHostsFile="$RUNNER_TEMP/hosts" -- "$DESTINATION")
+          if [[ "$OPERATION" == rollback ]]; then
+            "${remote[@]}" 'cd ~/django-tls && python3 release.py rollback'
+          else
+            [[ "$IMAGE" =~ ^notes:[a-f0-9]+-[0-9]+-[0-9]+$ ]]
+            "${remote[@]}" "cd ~/django-tls && docker load && python3 release.py $IMAGE" < notes.tar.gz
+          fi

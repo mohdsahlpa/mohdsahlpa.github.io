@@ -1,188 +1,117 @@
 ---
-title: "reverse engineering a python application built using pyinstaller"
-date: 2025-06-30
+title: "how much python can i get back from an exe?"
+date: 2025-06-30T19:57:16+05:30
+lastmod: 2026-12-25T16:03:36+05:30
 author: "mohdsahlpa"
-description: "a step-by-step deep dive into reverse engineering a pyinstaller-bundled python executable to recover its source code."
+description: "I unpacked a PyInstaller app and followed a webcam frame from OpenCV to a Tkinter window. The decompiler had its own ideas about how Python works."
+summary: "1,008 files in a PyInstaller archive. I was interested in one of them."
+series: ["security research"]
 tags: ["reverse engineering", "pyinstaller", "python", "security"]
 ---
 
-> _Disclaimer: this blog post is meant strictly for educational and ethical security research. Do not reverse engineer software without permission._
+Somewhere in the middle of the Python file I got back was this gem.
 
-## 🧠 introduction
-
-reverse engineering python applications can be fascinating, especially when they’re bundled into `.exe` files using tools like pyinstaller. In this post, I'll walk you through how I deconstructed a windows executable (`app.exe`), identified it as a pyinstaller package, and recovered the original `app.py` source code.
-
----
-
-## 🔍 step 1: passive recon
-
-I started with no source just a single `app.exe` binary.
-
-### checking file properties
-
-first, I ran the classic:
-
-```bash
-$ file app.exe # returns the type of file
-app.exe: PE32+ executable (GUI) x86-64, for MS Windows, 7 sections
+```python
+if None.streaming:
 ```
-now we know that this is a windows executable file.
 
-we could just use strings to confirm weather it is a pyinstaller package or not:
+I'd love to know what `None` was streaming.
 
-```bash
-$ strings app.exe | grep pyinstaller # should return strings matching pyinstaller
+I had a Windows GUI application, `app.exe`, and I wanted to see what the person who wrote it had done in Python. By this point I had a file called `app.py`, complete with imports, a class and even the font size they'd picked for the buttons. Apparently the loop that kept the whole thing running was asking a bit too much.
+
+## backing up a little
+
+All I had to start with was the exe. Here's what I could tell about it without opening the app.
+
+```console
+$ file app.exe
+app.exe: PE32+ executable (GUI) x86-64, for MS Windows, 7 sections
+
+$ strings app.exe | grep pyinstaller
 _pyinstaller_pyz
 ```
-this confirms that it is a pyinstaller bundled python application.
 
-## 🔧 step 2: extraction
+The first command told me it was a 64-bit Windows GUI app. The second gave me something to work with.
 
-### using an extractor
+When you bundle a Python app with PyInstaller, the machine you send it to doesn't need a separate Python install. Well, the interpreter has to come from somewhere. In this case I found `python310.dll` sitting in the bundle along with the libraries the app used and the part I was after, the application's own Python bytecode.
 
-these pyinstaller bundled `.exe` files are like a zip file which we could just extract using tools like [pyinstxtractor](https://github.com/extremecoders-re/pyinstxtractor/).
+## 1,008 files. i needed one.
 
-```bash
+I ran [pyinstxtractor](https://github.com/extremecoders-re/pyinstxtractor) against the exe. I've trimmed the output here.
+
+```console
 $ python3 pyinstxtractor.py app.exe
-[+] Processing app.exe
-[+] Pyinstaller version: 2.1+
 [+] Python version: 3.10
 [+] Length of package: 59743120 bytes
 [+] Found 1008 files in CArchive
-[+] Beginning extraction...please standby
 [+] Possible entry point: pyiboot01_bootstrap.pyc
-[+] Possible entry point: pyi_rth_inspect.pyc
-[+] Possible entry point: pyi_rth_pkgutil.pyc
-[+] Possible entry point: pyi_rth_multiprocessing.pyc
 [+] Possible entry point: pyi_rth__tkinter.pyc
 [+] Possible entry point: exe.pyc
-[!] Warning: This script is running in a different Python version than the one used to build the executable.
-[!] Please run this script in Python 3.10 to prevent extraction errors during unmarshalling
 [!] Skipping pyz extraction
 [+] Successfully extracted pyinstaller archive: app.exe
-You can now use a python decompiler on the pyc files within the extracted directory
-```
-now we have a folder named `app.exe_extracted` in our working directory and will contain the entire python source bytecode which we could process further. Also this output contains metadata about python and pyinstaller versions which will come handy during decompilation.
-
-in the `app.exe_extracted` folder we have the following files(entire python bytecode):
-```bash
-PIL                 _lzma.pyd             cv2                    pyi_rth_inspect.pyc          select.pyd
-PYZ.pyz             _multiprocessing.pyd  app.pyc                pyi_rth_multiprocessing.pyc  struct.pyc
-PYZ.pyz_extracted   _overlapped.pyd       libcrypto-1_1.dll      pyi_rth_pkgutil.pyc          tcl8
-VCRUNTIME140.dll    _queue.pyd            libffi-7.dll           pyiboot01_bootstrap.pyc      tcl86t.dll
-VCRUNTIME140_1.dll  _socket.pyd           libssl-1_1.dll         pyimod01_archive.pyc         tk86t.dll
-_asyncio.pyd        _ssl.pyd              numpy                  pyimod02_importers.pyc       unicodedata.pyd
-_bz2.pyd            _tcl_data             numpy-2.2.6.dist-info  pyimod03_ctypes.pyc          win32
-_ctypes.pyd         _tk_data              numpy.libs             pyimod04_pywin32.pyc         yaml
-_decimal.pyd        _tkinter.pyd          psutil                 python3.dll
-_elementtree.pyd    base_library.zip      pyexpat.pyd            python310.dll
-_hashlib.pyd        charset_normalizer    pyi_rth__tkinter.pyc   pywin32_system32
-```
-here we can see the entry/main python file named `app.pyc` which is the file we have to decompile.
-
-### decompilation
-
-we can use a tool like [pycdc](https://github.com/zrax/pycd/) to decompile the python bytecode as it supports python version `3.10`.
-
-```bash
-$ pycdc ./app.exe_extracted/exe.pyc > app.py
 ```
 
-voila!, now we have the source code in the app.py file which is:
+That last line looks a lot better if you skip the one above it.
+
+I was running the extractor with a different version of Python from the one used to build the app. It unpacked the outer archive into `app.exe_extracted/` but skipped the inner `PYZ` archive. If I needed a module from there, I'd run the extractor again with Python 3.10. Luckily the entry script was already in the outer archive.
+
+The extractor also had a fairly generous definition of *possible entry point*. The bootstrap gets the bundled Python environment going. The Tkinter runtime hook sets things up for Tkinter. I wanted the bit that ran after all that.
+
+One annoying detail in my notes. The extractor log says `exe.pyc`, while the directory listing and the decompiler header both say `app.pyc`. I've used the filename from the directory listing below. If you're following along with your own app, check what actually landed in the folder.
+
+```sh
+pycdc ./app.exe_extracted/app.pyc > app.py
+```
+
+That `> app.py` is doing a lot for my confidence here. Whatever [pycdc](https://github.com/zrax/pycdc) prints goes into a file with a nice little Python icon.
+
+## so what was it streaming?
+
+The buttons said `Start Streaming` and `Stop Streaming`. I was more interested in where the video went once you clicked start.
+
 ```python
-# Source Generated with Decompyle++
-# File: app.pyc (Python 3.10)
+self.cap = cv2.VideoCapture(0)
+```
 
-import cv2
-import threading
-import tkinter as tk
-from tkinter import messagebox
-from PIL import Image, ImageTk
+Camera index zero. On a laptop that's usually the webcam. A little further down I found these lines.
 
-class App:
-    
-    def __init__(self, window):
-        self.window = window
-        self.window.title('YOLOv8n Person Detection')
-        self.window.geometry('800x640')
-        self.video_label = tk.Label(window)
-        self.video_label.pack()
-        button_frame = tk.Frame(window)
-        button_frame.pack(10, **('pady',))
-        self.start_btn = tk.Button(button_frame, 'Start Streaming', ('Arial', 12), self.start_thread, **('text', 'font', 'command'))
-        self.start_btn.pack(tk.LEFT, 10, **('side', 'padx'))
-        self.stop_btn = tk.Button(button_frame, 'Stop Streaming', ('Arial', 12), self.stop_streaming, tk.DISABLED, **('text', 'font', 'command', 'state'))
-        self.stop_btn.pack(tk.LEFT, 10, **('side', 'padx'))
-        self.cap = None
-        self.streaming = False
+```python
+(ret, frame) = self.cap.read()
+```
 
-    
-    def start_thread(self):
-        if not self.streaming:
-            self.streaming = True
-            self.stop_btn.config(tk.NORMAL, **('state',))
-            self.start_btn.config(tk.DISABLED, **('state',))
-            threading.Thread(self.stream, **('target',)).start()
-            return None
+```python
+frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+img = Image.fromarray(frame_rgb)
+```
 
-    
-    def stream(self):
-        self.cap = cv2.VideoCapture(0)
-        if not self.cap.isOpened():
-            messagebox.showerror('Error', '❌ Cannot open video stream.')
-            self.reset_buttons()
-            return None
-        if None.streaming:
-            (ret, frame) = self.cap.read()
-            if not ret:
-                pass
-            else:
-                frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                img = Image.fromarray(frame_rgb)
-                imgtk = ImageTk.PhotoImage(img, **('image',))
-                self.video_label.imgtk = imgtk
-                self.video_label.config(imgtk, **('image',))
-                if not self.streaming:
-                    self.cap.release()
-                    self.reset_buttons()
-                    return None
+OpenCV reads a frame with the colour channels in blue, green, red order. Pillow expects red, green, blue here. Skip that conversion and you get to see what you'd look like with the red and blue swapped.
 
-    
-    def stop_streaming(self):
-        self.streaming = False
-        if self.cap:
-            self.cap.release()
-        self.window.after(100, self.window.destroy)
+From there the code created an `ImageTk.PhotoImage` and updated a Tkinter label. There's a small detail in there I quite like.
 
-    
-    def reset_buttons(self):
-        self.start_btn.config(tk.NORMAL, **('state',))
-        self.stop_btn.config(tk.DISABLED, **('state',))
+```python
+self.video_label.imgtk = imgtk
+```
 
-    
-    def on_close(self):
-        self.streaming = False
-        if self.cap:
-            self.cap.release()
-        self.window.destroy()
+Why bother sticking the image onto the label as an attribute when you're about to tell the label to display it anyway? It keeps a Python reference to the image. Otherwise you can end up with a perfectly good window, two working buttons and a blank space where your face should be.
 
+So I could follow a frame all the way from the webcam to a label in the same window. That's as far as the word *streaming* took me in the code I recovered. I didn't see anything in that path sending frames over the network.
 
-root = tk.Tk()
-app = App(root)
-root.protocol('WM_DELETE_WINDOW', app.on_close)
-root.mainloop()
-``` 
+## how much of app.py did i actually get back?
 
-this looks like an application that uses your webcam to display a real-time video feed with OpenCV.
+Here's another line straight out of the file.
 
-## 📦 lessons to note
-- pyInstaller doesn't truly compile it's packages.
-- security through obscurity isn’t real security.
-- tools like `pyinstxtractor`, `pycdc` are powerful allies for binary introspection.
-- always check the Python version before decompiling.
+```python
+button_frame.pack(10, **('pady',))
+```
 
-## 📌 final thoughts
+Python expects a mapping after `**`. That's a tuple. Between the value `10` and the name `pady`, I'd be fairly comfortable writing that one back out by hand.
 
-reverse engineering can be easy with the help of AI tools like chatgpt and likely tooling but still requires a methodical approach.
+```python
+button_frame.pack(pady=10)
+```
 
-always make sure you’re authorized to reverse engineer the application you’re looking into. This stuff gets legally gray real fast.
+Now take the line at the top of this post. The start button sets `self.streaming` to `True` and kicks off a thread. The stop button sets it to `False`. Somewhere in between, the app has to keep reading frames. My first guess would be `while self.streaming:`.
+
+Would I put that in a version I was rebuilding? Yeah. Would I quote it as the exact line the developer wrote? I'd want to check the jumps in the bytecode first.
+
+I went into this wondering how much of a Python app I could get back from a single exe. Turns out I can tell you the buttons used Arial, size 12. I'm still guessing how the loop was written.

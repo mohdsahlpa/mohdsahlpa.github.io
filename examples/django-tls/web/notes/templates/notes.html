@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local notes</title>
+<style>
+body{font:1.1rem/1.6 system-ui;margin:8vh auto;padding:0 5%;max-width:36rem;color:#192a36;background:#f4f5f0}
+form{display:flex;gap:.5rem} input,button{font:inherit;border:1px solid #789;border-radius:.5rem;padding:.6rem}
+input{flex:1;min-width:0}button{background:#155950;color:white;cursor:pointer}
+ol{padding:0;list-style:none}li{border-bottom:1px solid #bbc7c3;padding:.7rem 0;overflow-wrap:anywhere}
+</style>
+<h1>Local notes</h1>
+<p>Django sees <strong>{{ scheme }}</strong></p>
+<form method="post">{% csrf_token %}
+<input name="text" aria-label="New note" maxlength="120" required placeholder="Write a note">
+<button>Save</button></form>
+<ol>{% for note in notes %}<li>{{ note.text }}</li>{% empty %}<li>No notes yet.</li>{% endfor %}</ol>
+</html>

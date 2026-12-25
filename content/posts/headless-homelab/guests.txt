@@ -1,0 +1,16 @@
+Example assignments only. All adapters attach to vmbr0.
+OPNsense VM
+  net0  VirtIO  tag=99             WAN, upstream DHCP
+  net1  VirtIO  trunks=10;20;30    LAN parent, no untagged IP
+  VLAN 10 on net1  10.10.10.1/24
+  VLAN 20 on net1  10.10.20.1/24
+  VLAN 30 on net1  10.10.30.1/24
+  Route 10.77.0.0/24 via 10.10.20.3
+  WAN UDP 51820 -> 10.10.20.3 UDP 51820
+LXC guests on tag 20, /24, gateway 10.10.20.1
+  Pi-hole     10.10.20.2
+  WireGuard   10.10.20.3
+  Nginx       10.10.20.4
+  Jellyfin    10.10.20.5
+  Dev Linux   DHCP
+Disposable security guests: tag 30, DHCP. Keep untrusted workloads in separate VMs.

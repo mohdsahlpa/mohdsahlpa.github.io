@@ -1,11 +1,1 @@
-<?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
-  <channel>
-    <title>Series on sahl&#39;s blog.</title>
-    <link>http://localhost:1313/series/</link>
-    <description>Recent content in Series on sahl&#39;s blog.</description>
-    <generator>Hugo -- 0.147.9</generator>
-    <language>en-us</language>
-    <atom:link href="http://localhost:1313/series/index.xml" rel="self" type="application/rss+xml" />
-  </channel>
-</rss>
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>series on sahl's blog.</title><link>https://mohdsahlpa.github.io/series/</link><description>Recent content in series on sahl's blog.</description><generator>Hugo -- 0.147.9</generator><language>en-us</language><lastBuildDate>Fri, 25 Dec 2026 16:03:36 +0530</lastBuildDate><atom:link href="https://mohdsahlpa.github.io/series/index.xml" rel="self" type="application/rss+xml"/><item><title>Devops From Scratch</title><link>https://mohdsahlpa.github.io/series/devops-from-scratch/</link><pubDate>Sun, 08 Feb 2026 00:00:00 +0000</pubDate><guid>https://mohdsahlpa.github.io/series/devops-from-scratch/</guid><description/></item><item><title>Homelab</title><link>https://mohdsahlpa.github.io/series/homelab/</link><pubDate>Sun, 14 Sep 2025 00:00:00 +0000</pubDate><guid>https://mohdsahlpa.github.io/series/homelab/</guid><description/></item><item><title>Security Research</title><link>https://mohdsahlpa.github.io/series/security-research/</link><pubDate>Mon, 30 Jun 2025 19:57:16 +0530</pubDate><guid>https://mohdsahlpa.github.io/series/security-research/</guid><description/></item></channel></rss>

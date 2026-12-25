@@ -1,0 +1,19 @@
+# Illustrative /etc/network/interfaces for a tagged switch trunk.
+# Verify NIC name, switch ports and console access before adapting.
+auto lo
+iface lo inet loopback
+
+iface eno1 inet manual
+
+auto vmbr0
+iface vmbr0 inet manual
+    bridge-ports eno1
+    bridge-stp off
+    bridge-fd 0
+    bridge-vlan-aware yes
+    bridge-vids 10 20 30 99
+
+auto vmbr0.10
+iface vmbr0.10 inet static
+    address 10.10.10.10/24
+    gateway 10.10.10.1
